@@ -5,6 +5,5 @@ obj/
 *.user
 
 # Puzzle inputs: Advent of Code asks that inputs not be shared publicly.
-# Remove these lines if your repo is private and you want them committed.
-src/AoC/Inputs/*
-!src/AoC/Inputs/day00.txt
+# Remove this line if your repo is private and you want them committed.
+src/AoC/Inputs/

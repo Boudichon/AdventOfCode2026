@@ -58,7 +58,19 @@ An unfinished part that throws `NotImplementedException` shows as **not solved y
 
 ### Sharing code between part 1 and part 2
 
-- **Inheritance:** `public class Part2 : Part1`, with the parsing in a `protected` method of Part1 (see `Days/Day00`).
+- **Inheritance:** `public class Part2 : Part1`, with the parsing in a `protected` method of Part1:
+  ```csharp
+  public class Part1 : Solution
+  {
+      public override object? Solve(Input input) => Parse(input).Sum();
+      protected static int[] Parse(Input input) => input.Ints();
+  }
+
+  public class Part2 : Part1
+  {
+      public override object? Solve(Input input) => Parse(input).Max();
+  }
+  ```
 - **Shared file:** put a `static class Shared` in `Days/Day04/Shared.cs`.
 
 ## Trying again (optimizing without losing the old solution)
@@ -90,5 +102,3 @@ src/AoC/
   Inputs/dayNN.txt          your pasted inputs (gitignored)
   Framework/                runner, registry, benchmark, scaffolding, CLI + menu
 ```
-
-`Days/Day00` is a sample day with two versions of part 2. Delete it whenever you like.

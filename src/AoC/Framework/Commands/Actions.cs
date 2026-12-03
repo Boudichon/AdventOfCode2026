@@ -90,7 +90,7 @@ internal static class Actions
 
     public static bool ValidDay(int day)
     {
-        if (day is >= 0 and <= 25) return true;
+        if (day is >= 1 and <= 25) return true;
         AnsiConsole.MarkupLine($"[red]Day must be between 1 and 25 (got {day}).[/]");
         return false;
     }
