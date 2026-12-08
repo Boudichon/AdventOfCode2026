@@ -17,6 +17,7 @@ public static partial class Scaffolder
 
         WriteNew(Path.Combine(dir, "Part1.cs"), Part1Template(day), created);
         WriteNew(Path.Combine(dir, "Part2.cs"), Part2Template(day), created);
+        WriteNew(Paths.ExampleFile(day), "", created);
         WriteNew(Paths.InputFile(day), "", created);
 
         return created;

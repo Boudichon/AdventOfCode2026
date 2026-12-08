@@ -6,8 +6,10 @@ namespace AoC.Framework;
 /// </summary>
 public sealed partial class Input
 {
+    private string? _flat;
     private string[]? _lines;
     private string[]? _blocks;
+    private Grid<char>? _grid;
 
     public Input(string text)
     {
@@ -16,6 +18,9 @@ public sealed partial class Input
 
     /// <summary>The whole input as one string.</summary>
     public string Text { get; }
+
+    /// <summary>The whole input as one string with all line breaks removed.</summary>
+    public string Flat => _flat ??= Text.Replace("\n", "");
 
     /// <summary>The input split into lines.</summary>
     public string[] Lines => _lines ??= Text.Length == 0 ? [] : Text.Split('\n');
@@ -26,8 +31,11 @@ public sealed partial class Input
     /// <summary>Each blank-line separated section, split into lines.</summary>
     public string[][] BlockLines => Blocks.Select(b => b.Split('\n')).ToArray();
 
-    /// <summary>The input as a 2D character grid.</summary>
-    public Grid<char> Grid => Framework.Grid.FromLines(Lines);
+    /// <summary>
+    /// The input as a 2D character grid, parsed once and then reused. It is the same instance on
+    /// every access, so writes to it stick: call <c>Grid.Clone()</c> for a copy you can modify freely.
+    /// </summary>
+    public Grid<char> Grid => _grid ??= Framework.Grid.FromLines(Lines);
 
     /// <summary>The input as a 2D grid, converting each character.</summary>
     public Grid<T> GridOf<T>(Func<char, T> convert) => Framework.Grid.FromLines(Lines, convert);

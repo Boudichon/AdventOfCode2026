@@ -11,6 +11,8 @@ public static class Paths
 
     public static string DayDir(int day) => Path.Combine(DaysDir, $"Day{day:00}");
     public static string InputFile(int day) => Path.Combine(InputsDir, $"day{day:00}.txt");
+    public static string ExampleFile(int day) => Path.Combine(InputsDir, $"day{day:00}.example.txt");
+    public static string Example2File(int day) => Path.Combine(InputsDir, $"day{day:00}.example2.txt");
 
     /// <summary>A path relative to the current directory, for shorter messages.</summary>
     public static string Pretty(string path) => Path.GetRelativePath(Environment.CurrentDirectory, path);

@@ -90,13 +90,28 @@ public sealed class Grid<T>
     public IEnumerable<Point> Neighbors8(Point p) => p.Neighbors8().Where(InBounds);
 
     /// <summary>All points whose value equals <paramref name="value"/>.</summary>
-    public IEnumerable<Point> FindAll(T value) =>
-        Points.Where(p => EqualityComparer<T>.Default.Equals(this[p], value));
+    /// <remarks>Returns a list built once, so looping over it repeatedly doesn't rescan the grid.</remarks>
+    public List<Point> FindAll(T value)
+    {
+        var comparer = EqualityComparer<T>.Default;
+        var found = new List<Point>();
+        for (var y = 0; y < Height; y++)
+        for (var x = 0; x < Width; x++)
+            if (comparer.Equals(_cells[y, x], value))
+                found.Add(new Point(x, y));
+        return found;
+    }
 
     /// <summary>The first point whose value equals <paramref name="value"/>.</summary>
-    public Point Find(T value) =>
-        FindAll(value).Cast<Point?>().FirstOrDefault()
-        ?? throw new InvalidOperationException($"Value '{value}' not found in grid.");
+    public Point Find(T value)
+    {
+        var comparer = EqualityComparer<T>.Default;
+        for (var y = 0; y < Height; y++)
+        for (var x = 0; x < Width; x++)
+            if (comparer.Equals(_cells[y, x], value))
+                return new Point(x, y);
+        throw new InvalidOperationException($"Value '{value}' not found in grid.");
+    }
 
     public Grid<T> Clone() => new((T[,])_cells.Clone());
 

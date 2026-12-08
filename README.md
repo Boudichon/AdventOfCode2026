@@ -1,17 +1,55 @@
 # Advent of Code 2026
 
-A small C# framework (.NET 9 + Spectre.Console) for solving Advent of Code puzzles by hand.
+A small C# framework (.NET 10 + Spectre.Console) for solving Advent of Code puzzles by hand.
 
 ## Daily workflow
 
 ```powershell
-.\aoc new 4        # creates Days/Day04/Part1.cs, Part2.cs and an empty Inputs/day04.txt
-# paste your puzzle input into src/AoC/Inputs/day04.txt
+.\aoc new 4        # creates Days/Day04/Part1.cs, Part2.cs, and empty Inputs/day04.example.txt + day04.txt
+# paste the example from the puzzle text into src/AoC/Inputs/day04.example.txt
 # write Part1.Solve(...)
-.\aoc 4 1          # run part 1
+.\aoc 4 1 -e       # run part 1 on the example
+# paste your real input into src/AoC/Inputs/day04.txt
+.\aoc 4 1          # run part 1 on your real input
 # write Part2.Solve(...)
-.\aoc 4            # run both parts
+.\aoc 4 2 -e       # part 2 on the example
+.\aoc 4 2          # part 2 on your real input
 ```
+
+## Example vs. real input
+
+| File | Used by |
+|---|---|
+| `Inputs/day04.txt` | normal runs |
+| `Inputs/day04.example.txt` | runs with `-e` (`--example`) |
+| `Inputs/day04.example2.txt` | optional: part 2 with `-e`, when part 2 has its own example |
+
+Part 2 with `-e` uses `example2` if it has content, otherwise `example`. Example runs have a yellow
+**EXAMPLE INPUT** title, so you don't submit an example answer by mistake.
+
+### Several examples, with expected answers
+
+An example file can hold several examples. End each one with a `---` line, followed by the answer
+the puzzle gives (optional):
+
+```
+roygbv
+--- 11
+vbgyor
+--- 30
+vvvvvv
+--- 35
+```
+
+`.\aoc 4 1 -e` runs every example, shows the expected answer next to yours with ✓ / ✗, and prints
+a summary line. `.\aoc 4 1 -e 2` runs only example 2 (the menu asks which one). Examples can span several lines; everything above a `---` line belongs to that example.
+A file without `---` lines is a single example.
+
+- A single answer (`--- 11`) is part 1's in `example.txt`, and part 2's in `example2.txt`.
+- When part 2 reuses part 1's examples, give both answers: `--- 11 | 42`.
+- A line like `--- scanner 0 ---` (dashes at both ends) is treated as input, not as a separator.
+
+`-e` also works with `bench`; it uses the first example, or the one you name (`-e 2`).
 
 Run `.\aoc` with no arguments for an interactive menu. Run `.\aoc --help` to see every command.
 
@@ -50,7 +88,7 @@ An unfinished part that throws `NotImplementedException` shows as **not solved y
 | `input.Text` | the whole input (`\r\n` normalized, trailing newlines trimmed) |
 | `input.Lines` | `string[]` of lines |
 | `input.Blocks` / `input.BlockLines` | sections separated by blank lines |
-| `input.Grid` / `input.GridOf(c => c - '0')` | a `Grid<T>` with `[x, y]`, `[Point]`, `InBounds`, `Neighbors4/8`, `Find`, `FindAll` |
+| `input.Grid` / `input.GridOf(c => c - '0')` | a `Grid<T>` with `[x, y]`, `[Point]`, `InBounds`, `Neighbors4/8`, `Find`, `FindAll` (a `List<Point>`). `input.Grid` is parsed once and shared, so `Clone()` it before modifying |
 | `input.Ints()` / `input.Longs()` | every number in the input (negatives included) |
 | `"a 1 b -2".Ints()` | the same helpers on any string, plus `SplitClean()` |
 
@@ -71,7 +109,51 @@ An unfinished part that throws `NotImplementedException` shows as **not solved y
       public override object? Solve(Input input) => Parse(input).Max();
   }
   ```
-- **Shared file:** put a `static class Shared` in `Days/Day04/Shared.cs`.
+- **Shared file:** put a `static class Shared` in `Days/Day04/Shared.cs`, then call `Shared.Parse(input)` from both parts:
+  ```csharp
+  namespace AoC.Days.Day04;
+
+  internal static class Shared
+  {
+      public static long[] Parse(Input input) => input.Longs();
+  }
+  ```
+
+### Helpers shared by every puzzle
+
+Put them in `src/AoC/Helpers/` (namespace `AoC.Helpers`). They're available in every day with no
+`using` line. `Helpers/Utils.cs` is a starting point with `Utils.Gcd` and `Utils.Lcm`:
+
+```csharp
+namespace AoC.Helpers;
+
+public static class Utils
+{
+    public static long Lcm(long a, long b) => a / Gcd(a, b) * b;      // call: Utils.Lcm(a, b)
+}
+
+public static class EnumerableExtensions
+{
+    public static long Product(this IEnumerable<long> xs) => xs.Aggregate(1L, (a, b) => a * b);   // call: numbers.Product()
+}
+```
+
+Add as many files there as you like. Avoid naming a class `Helpers`: it would clash with the namespace.
+
+## Seeing what your variables contain
+
+`Console.WriteLine` works anywhere in `Solve`; the output appears under a `▸ Day 4 part 1` header,
+before the answers table. For collections, use `Dump()`, which shows contents and labels itself:
+
+```csharp
+var numbers = input.Ints().Dump();     // numbers: [3, 4, 2]
+pos.Dump("start");                     // start: (2,0)
+seen.Dump();                           // seen: {a: 1, b: 2}
+grid.Dump();                           // grid: (then the grid, line by line)
+```
+
+`Dump()` returns the value, so you can add it in the middle of an expression without restructuring code.
+Output is shown on normal runs and discarded during `bench`.
 
 ## Trying again (optimizing without losing the old solution)
 
@@ -99,6 +181,7 @@ Edit the copy, then compare:
 aoc.cmd                     launcher
 src/AoC/
   Days/DayNN/PartN*.cs      your solutions
-  Inputs/dayNN.txt          your pasted inputs (gitignored)
+  Inputs/dayNN*.txt         your pasted inputs and examples (gitignored)
+  Helpers/                  your helpers shared by every puzzle
   Framework/                runner, registry, benchmark, scaffolding, CLI + menu
 ```

@@ -10,6 +10,8 @@ app.Configure(config =>
     config.AddExample("");
     config.AddExample("3");
     config.AddExample("3", "2");
+    config.AddExample("3", "2", "-e");
+    config.AddExample("3", "2", "-e", "2");
     config.AddExample("3", "2", "--all");
     config.AddExample("3", "2", "--version", "v2");
 

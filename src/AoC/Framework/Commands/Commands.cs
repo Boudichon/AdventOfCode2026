@@ -23,10 +23,18 @@ public sealed class RunSettings : CommandSettings
     [CommandOption("-a|--all")]
     [Description("Run every version and compare answers and timings.")]
     public bool All { get; init; }
+
+    [CommandOption("-e|--example [NUMBER]")]
+    [Description("Use the example input (dayNN.example.txt) instead of your real input. Add a number to run only that example: -e 2.")]
+    public FlagValue<int>? Example { get; init; }
 }
 
 public sealed class RunCommand : Command<RunSettings>
 {
+    /// <summary>The number after -e, or null for plain -e (0 is never a valid example number).</summary>
+    internal static int? ExampleNumber(FlagValue<int>? flag) =>
+        flag is { IsSet: true, Value: not 0 } ? flag.Value : null;
+
     public override int Execute(CommandContext context, RunSettings settings, CancellationToken cancellationToken)
     {
         if (settings.Day is null)
@@ -39,7 +47,8 @@ public sealed class RunCommand : Command<RunSettings>
             return Menu.Show();
         }
 
-        return Actions.Run(settings.Day.Value, settings.Part, settings.Version, settings.All);
+        return Actions.Run(settings.Day.Value, settings.Part, settings.Version, settings.All,
+            settings.Example is { IsSet: true }, ExampleNumber(settings.Example));
     }
 }
 
@@ -59,14 +68,19 @@ public sealed class BenchSettings : CommandSettings
     public string? Version { get; init; }
 
     [CommandOption("-n|--iterations <N>")]
-    [Description("Number of measured runs (default: as many as fit in ~2 seconds).")]
+    [Description("Number of measured runs (default: as many as fit in ~20 seconds).")]
     public int? Iterations { get; init; }
+
+    [CommandOption("-e|--example [NUMBER]")]
+    [Description("Benchmark on the example input instead of your real input (the first example, or -e 2 for example 2).")]
+    public FlagValue<int>? Example { get; init; }
 }
 
 public sealed class BenchCommand : Command<BenchSettings>
 {
     public override int Execute(CommandContext context, BenchSettings settings, CancellationToken cancellationToken) =>
-        Actions.Bench(settings.Day, settings.Part, settings.Version, settings.Iterations);
+        Actions.Bench(settings.Day, settings.Part, settings.Version, settings.Iterations,
+            settings.Example is { IsSet: true }, RunCommand.ExampleNumber(settings.Example));
 }
 
 // ── aoc new [day] ────────────────────────────────────────────────────────────

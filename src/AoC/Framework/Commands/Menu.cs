@@ -48,6 +48,8 @@ internal static class Menu
                 ("Run both parts", () => Actions.Run(day, null, null, false)),
                 ("Run part 1", () => Actions.Run(day, 1, null, false)),
                 ("Run part 2", () => Actions.Run(day, 2, null, false)),
+                ("Run part 1 on the example", () => RunOnExample(day, 1)),
+                ("Run part 2 on the example", () => RunOnExample(day, 2)),
                 ("Run a specific version...", () => RunSpecificVersion(day)),
                 ("Run all versions (compare answers + timings)", () => Actions.Run(day, null, null, true)),
                 ("Benchmark all versions", () => Actions.Bench(day, null, null, null)),
@@ -57,7 +59,7 @@ internal static class Menu
 
             var choice = AnsiConsole.Prompt(new SelectionPrompt<string>()
                 .Title($"[bold]Day {day}[/] — what now?")
-                .PageSize(12)
+                .PageSize(14)
                 .AddChoices(actions.Select(a => a.Label).Append(BackChoice)));
 
             if (choice == BackChoice) return;
@@ -66,6 +68,26 @@ internal static class Menu
             actions.First(a => a.Label == choice).Run();
             AnsiConsole.WriteLine();
         }
+    }
+
+    /// <summary>Runs a part on its examples; asks which one when the file has several.</summary>
+    private static void RunOnExample(int day, int part)
+    {
+        int? only = null;
+        if (InputProvider.TryLoadExamples(day, part, out var cases, out _) && cases.Count > 1)
+        {
+            const int all = 0;
+            only = AnsiConsole.Prompt(new SelectionPrompt<int>()
+                .Title("Which example?")
+                .PageSize(15)
+                .UseConverter(n => n == all
+                    ? $"All {cases.Count} examples"
+                    : $"Example {n}" + (cases[n - 1].Expected is { } e ? $"  [grey](expected {Markup.Escape(e)})[/]" : ""))
+                .AddChoices(Enumerable.Range(0, cases.Count + 1)));
+            if (only == all) only = null;
+        }
+
+        Actions.Run(day, part, null, false, example: true, exampleNumber: only);
     }
 
     private static void RunSpecificVersion(int day)

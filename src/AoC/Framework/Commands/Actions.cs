@@ -7,32 +7,75 @@ internal static class Actions
 {
     /// <summary>
     /// Runs a day. <paramref name="part"/> null = both parts. <paramref name="version"/> null = latest
-    /// version (or every version when <paramref name="all"/> is set).
+    /// version (or every version when <paramref name="all"/> is set). <paramref name="example"/> uses
+    /// the example input files instead of the real input: every example, or only number
+    /// <paramref name="exampleNumber"/>.
     /// </summary>
-    public static int Run(int day, int? part, string? version, bool all)
+    public static int Run(int day, int? part, string? version, bool all, bool example = false, int? exampleNumber = null)
     {
         if (!TrySelect(day, part, version, all, out var selected)) return 1;
-        if (!TryLoadInput(day, out var input)) return 1;
+        if (example) return RunExamples(day, selected, exampleNumber);
+        if (!TryLoadInputs(day, selected, false, out var inputs)) return 1;
 
+        // No spinner here: it redraws its line and would garble anything the solution prints.
+        // A header per part shows progress and groups the solution's own output under it.
         var results = new List<RunResult>();
-        AnsiConsole.Status().Spinner(Spinner.Known.Star).Start("Solving...", ctx =>
+        foreach (var s in selected)
         {
-            foreach (var s in selected)
-            {
-                ctx.Status($"Solving day {s.Day} part {s.Part} ([yellow]{Markup.Escape(s.VersionLabel)}[/])...");
-                results.Add(Runner.Run(s, input));
-            }
-        });
+            AnsiConsole.MarkupLine($"[grey]▸ Day {s.Day} part {s.Part} ({Markup.Escape(s.VersionLabel)})[/]");
+            results.Add(Runner.Run(s, inputs[s.Part]));
+        }
 
+        AnsiConsole.WriteLine();
         Report.Runs(results);
         return results.Any(r => r.Status == RunStatus.Failed) ? 1 : 0;
     }
 
+    /// <summary>Runs each selected solution on every example in its example file and checks expected answers.</summary>
+    private static int RunExamples(int day, List<SolutionInfo> selected, int? only)
+    {
+        var examplesByPart = new Dictionary<int, List<ExampleCase>>();
+        var problems = new List<string>();
+        foreach (var p in selected.Select(s => s.Part).Distinct())
+        {
+            if (InputProvider.TryLoadExamples(day, p, out var cases, out var problem, only))
+                examplesByPart[p] = cases;
+            else if (!problems.Contains(problem))
+                problems.Add(problem);
+        }
+
+        if (problems.Count > 0)
+        {
+            foreach (var problem in problems) AnsiConsole.MarkupLine($"[red]✗[/] {problem}");
+            return 1;
+        }
+
+        var results = new List<ExampleResult>();
+        foreach (var s in selected)
+        {
+            var cases = examplesByPart[s.Part];
+            var file = Markup.Escape(Path.GetFileName(InputProvider.PathFor(day, s.Part, true)));
+            foreach (var c in cases)
+            {
+                var which = only is not null ? $"example {c.Number}"
+                    : cases.Count > 1 ? $"example {c.Number}/{cases.Count}"
+                    : "example";
+                AnsiConsole.MarkupLine(
+                    $"[grey]▸ Day {s.Day} part {s.Part} ({Markup.Escape(s.VersionLabel)})[/] [yellow]· {which}[/] [grey]({file})[/]");
+                results.Add(new ExampleResult(Runner.Run(s, c.Input), c));
+            }
+        }
+
+        AnsiConsole.WriteLine();
+        Report.Examples(results);
+        return results.Any(r => r.Run.Status == RunStatus.Failed || r.Correct == false) ? 1 : 0;
+    }
+
     /// <summary>Benchmarks every version of the part(s), unless one version is named.</summary>
-    public static int Bench(int day, int? part, string? version, int? iterations)
+    public static int Bench(int day, int? part, string? version, int? iterations, bool example = false, int? exampleNumber = null)
     {
         if (!TrySelect(day, part, version, all: version is null, out var selected)) return 1;
-        if (!TryLoadInput(day, out var input)) return 1;
+        if (!TryLoadInputs(day, selected, example, out var inputs, exampleNumber)) return 1;
 
         if (Benchmarker.IsDebugBuild)
             AnsiConsole.MarkupLine("[yellow]⚠ Debug build: timings are not representative. Use the launcher script or `-c Release`.[/]");
@@ -43,11 +86,11 @@ internal static class Actions
             foreach (var s in selected)
             {
                 ctx.Status($"Benchmarking day {s.Day} part {s.Part} ([yellow]{Markup.Escape(s.VersionLabel)}[/])...");
-                results.Add(Benchmarker.Bench(s, input, iterations));
+                results.Add(Benchmarker.Bench(s, inputs[s.Part], iterations));
             }
         });
 
-        Report.Benchmarks(results);
+        Report.Benchmarks(results, example);
         return 0;
     }
 
@@ -60,7 +103,8 @@ internal static class Actions
             AnsiConsole.MarkupLine($"[green]✓ Created day {day}:[/]");
             foreach (var f in created)
                 AnsiConsole.MarkupLine($"  [grey]•[/] {Markup.Escape(Paths.Pretty(f))}");
-            AnsiConsole.MarkupLine($"Paste your input into [yellow]{Markup.Escape(Paths.Pretty(Paths.InputFile(day)))}[/], then run [blue]aoc {day}[/].");
+            AnsiConsole.MarkupLine($"Paste the puzzle's example into [yellow]{Markup.Escape(Paths.Pretty(Paths.ExampleFile(day)))}[/] and try it with [blue]aoc {day} 1 -e[/].");
+            AnsiConsole.MarkupLine($"Paste your real input into [yellow]{Markup.Escape(Paths.Pretty(Paths.InputFile(day)))}[/] and run [blue]aoc {day} 1[/].");
             return 0;
         }
         catch (InvalidOperationException ex)
@@ -147,10 +191,22 @@ internal static class Actions
         return true;
     }
 
-    private static bool TryLoadInput(int day, out Input input)
+    /// <summary>Loads the input for each part being run (parts can have different example files).</summary>
+    private static bool TryLoadInputs(int day, List<SolutionInfo> selected, bool example, out Dictionary<int, Input> inputs, int? exampleNumber = null)
     {
-        if (InputProvider.TryLoad(day, out input, out var problem)) return true;
-        AnsiConsole.MarkupLine($"[red]✗[/] {problem}");
-        return false;
+        inputs = [];
+        var problems = new List<string>();
+
+        foreach (var part in selected.Select(s => s.Part).Distinct())
+        {
+            if (InputProvider.TryLoad(day, part, example, out var input, out var problem, exampleNumber))
+                inputs[part] = input;
+            else if (!problems.Contains(problem))
+                problems.Add(problem);
+        }
+
+        foreach (var problem in problems)
+            AnsiConsole.MarkupLine($"[red]✗[/] {problem}");
+        return problems.Count == 0;
     }
 }
