@@ -1,5 +1,12 @@
 # Advent of Code 2026
 
+This is my attempt at [Advent of Code 2026](https://adventofcode.com/2026).
+
+- **The framework** (runner, CLI, input handling, project setup) was mostly generated with Claude.
+- **The solutions** in [`src/AoC/Days`](src/AoC/Days) are entirely my own code.
+
+---
+
 A small C# framework (.NET 10 + Spectre.Console) for solving Advent of Code puzzles by hand.
 
 ## Daily workflow
